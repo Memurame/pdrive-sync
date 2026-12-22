@@ -1,0 +1,18 @@
+[Unit]
+Description=pdrive-sync Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/pdrive-sync watch
+# Ende ohne Fehler (z. B. noch keine Ordner) → nicht neu starten;
+# `folder add` / `login` starten den Dienst selbst wieder.
+Restart=on-failure
+RestartSec=30
+Nice=10
+IOSchedulingClass=idle
+# WARN statt INFO: das SDK (CLI 0.9.0) schreibt auf INFO Upload-Tokens ins Log.
+Environment=PROTON_DRIVE_LOG_LEVEL=WARN
+
+[Install]
+WantedBy=default.target

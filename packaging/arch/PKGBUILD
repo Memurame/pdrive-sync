@@ -1,0 +1,48 @@
+# pdrive-sync für Arch Linux – baut aus dem umgebenden Repo-Checkout.
+#
+#   cd packaging/arch && makepkg -si
+#
+# Fertige Pakete hängen an jedem GitHub-Release (.github/workflows/release.yml).
+# Version kommt aus ../../VERSION. Das SDK muss zum Stand in flake.nix passen
+# (nixpkgs-sdk → proton-drive-cli); beim Wechsel _sdkver anpassen und `updpkgsums`.
+
+_repo=$(realpath "$startdir/../..")
+
+pkgname=pdrive-sync
+pkgver=$(<"$_repo/VERSION")
+pkgrel=1
+_sdkver=0.9.0
+pkgdesc="Inoffizieller Zwei-Wege-Sync-Agent für Proton Drive (auf Protons Drive-SDK)"
+arch=('x86_64')
+url="https://github.com/Memurame/pdrive-sync-nixos"
+license=('MIT')
+depends=('glib2' 'libsecret' 'inotify-tools')
+makedepends=('bun')
+optdepends=('gnome-keyring: Sitzung im Secret Service speichern'
+            'kwallet: Sitzung im Secret Service speichern'
+            'pass: Sitzung im password-store speichern')
+# `bun build --compile` hängt das Bundle an das ELF; strip würde es entfernen.
+options=('!strip' '!debug')
+source=("proton-drive-sdk-cli-$_sdkver.tar.gz::https://github.com/ProtonDriveApps/sdk/archive/refs/tags/cli/v$_sdkver.tar.gz")
+sha256sums=('1c2919287604fc823ffd4020e9613dca6953235ecf7bccac57acbd509fa6838b')
+
+_cli="sdk-cli-v$_sdkver/cli"
+
+prepare() {
+  cd "$_cli"
+  bash "$_repo/scripts/patch-sdk.sh" "$_repo/src"
+  # wie nixpkgs: isolierte node_modules, kein Hoisting
+  printf '[install]\nhoist = false\n' >> bunfig.toml
+  bun install --frozen-lockfile --production --ignore-scripts --linker=isolated --no-progress
+}
+
+build() {
+  cd "$_cli"
+  bash "$_repo/scripts/build.sh" "$pkgver"
+}
+
+package() {
+  install -Dm755 "$_cli/release/main" "$pkgdir/usr/bin/pdrive-sync"
+  install -Dm644 "$_repo/packaging/pdrive-sync.service" "$pkgdir/usr/lib/systemd/user/pdrive-sync.service"
+  install -Dm644 "$_repo/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

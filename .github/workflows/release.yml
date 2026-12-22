@@ -1,0 +1,49 @@
+# Baut bei jedem veröffentlichten GitHub-Release das Arch-Paket und hängt es an.
+# Manuell (Actions → Run workflow) wird nur gebaut und als Artefakt abgelegt.
+name: Release-Pakete
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Werkzeuge und Abhängigkeiten
+        run: pacman -Syu --noconfirm --needed git bun github-cli glib2 libsecret inotify-tools
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
+      - name: Version prüfen
+        if: github.event_name == 'release'
+        run: |
+          v=$(cat VERSION)
+          tag='${{ github.event.release.tag_name }}'
+          [ "v$v" = "$tag" ] || { echo "VERSION ($v) passt nicht zum Tag $tag" >&2; exit 1; }
+
+      - name: Paket bauen
+        run: |
+          useradd -m builder
+          chown -R builder .
+          su builder -c 'cd packaging/arch && makepkg --noconfirm'
+
+      - name: An Release hängen
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload '${{ github.event.release.tag_name }}' packaging/arch/*.pkg.tar.zst --clobber --repo '${{ github.repository }}'
+
+      - name: Als Artefakt ablegen
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: arch-paket
+          path: packaging/arch/*.pkg.tar.zst

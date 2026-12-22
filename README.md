@@ -1,6 +1,6 @@
 # pdrive-sync
 
-Zwei-Wege-Sync zwischen lokalen Ordnern und [Proton Drive](https://proton.me/drive) für **NixOS / Home Manager**.
+Zwei-Wege-Sync zwischen lokalen Ordnern und [Proton Drive](https://proton.me/drive) für **NixOS / Home Manager** und **Arch Linux**.
 Ein Hintergrund-Agent überwacht deine Ordner und gleicht Änderungen in beide Richtungen ab. Bedient wird er komplett über die Kommandozeile.
 
 Geschrieben in TypeScript für [Bun](https://bun.sh), direkt auf Protons offiziellem
@@ -91,6 +91,31 @@ Sind `folders` gesetzt, verwaltet Home Manager die Konfiguration. `folder add` u
   `services.gnome-keyring.enable = true;` setzen.
 - **Eigene Sitzung:** Die Sitzung ist unabhängig vom offiziellen `proton-drive` CLI, nötig ist ein eigenes `pdrive-sync login`.
 
+## Installation unter Arch Linux
+
+An jedem [Release](https://github.com/Memurame/pdrive-sync-nixos/releases) hängt ein fertiges Paket
+(`pdrive-sync-<version>-1-x86_64.pkg.tar.zst`). Bauen ist nicht nötig:
+
+```sh
+sudo pacman -U https://github.com/Memurame/pdrive-sync-nixos/releases/download/v0.7.2/pdrive-sync-0.7.2-1-x86_64.pkg.tar.zst
+systemctl --user enable --now pdrive-sync
+pdrive-sync login
+pdrive-sync folder add Dokumente ~/Dokumente /Dokumente
+```
+
+Für ein Update denselben Befehl mit der neuen Version ausführen.
+
+Selbst bauen geht auch (braucht `base-devel` und `bun`):
+
+```sh
+git clone https://github.com/Memurame/pdrive-sync-nixos.git
+cd pdrive-sync-nixos/packaging/arch
+makepkg -si
+```
+
+Einstellungen gehen über `pdrive-sync config set …` (siehe unten). Für den Sitzungsspeicher muss ein Secret Service
+(`gnome-keyring`, `kwallet`) laufen und entsperrt sein, oder du nutzt `pass` mit `pdrive-sync config set credentialsStore pass`.
+
 ## Befehle
 
 ```text
@@ -163,6 +188,15 @@ Sitzungsspeicher. Unser Code liegt in `src/` und landet beim Build in `cli/src/s
 - `local.ts`: lokaler Scan, Ausnahmen, Prüfsummen
 - `state.ts`: Stand, Event-IDs, Status, Änderungsprotokoll
 - `settings.ts`: Konfiguration
+
+Verpackung:
+
+- `VERSION`: Versionsnummer für alle Pakete
+- `scripts/patch-sdk.sh`, `scripts/build.sh`: SDK-Quellbaum anpassen und bauen, gemeinsam für Nix und Arch
+- `package.nix`, `flake.nix`, `hm-module.nix`: Nix und Home Manager
+- `packaging/arch/PKGBUILD`: Arch-Paket, baut aus dem Repo-Checkout
+- `packaging/pdrive-sync.service`: systemd-User-Dienst für die Pakete außerhalb von Nix
+- `.github/workflows/release.yml`: baut bei jedem GitHub-Release das Arch-Paket und hängt es an
 
 ## Lizenz
 

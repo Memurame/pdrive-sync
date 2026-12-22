@@ -1,4 +1,5 @@
 # pdrive-sync: Bun/TypeScript-Agent direkt auf Protons Drive-SDK (inoffiziell).
+# Version: ./VERSION. Anpassungen am SDK und Build: ./scripts (gemeinsam mit Arch).
 #
 # Gebaut wird im Quellbaum des offiziellen Proton Drive CLI (ProtonDriveApps/sdk,
 # MIT), das nixpkgs bereits als `proton-drive-cli` paketiert – inklusive der
@@ -16,8 +17,7 @@
 }:
 
 let
-  version = "0.7.2";
-  channel = "beta";
+  version = lib.fileContents ./VERSION;
 in
 proton-drive-cli.overrideAttrs (old: {
   pname = "pdrive-sync";
@@ -30,28 +30,14 @@ proton-drive-cli.overrideAttrs (old: {
 
   nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ makeWrapper ];
 
+  # gemeinsame Anpassungen für alle Pakete (Datenverzeichnisse, Schlüsselbund, src/)
   postPatch = (old.postPatch or "") + ''
-    # Ältere nixpkgs: exakte Bun-Version in engines lockern (no-op bei neueren)
-    sed -i -E 's/"bun": "([0-9])/"bun": ">=\1/' package.json
-
-    # eigene Datenverzeichnisse und eigener Sitzungsspeicher
-    substituteInPlace src/config.ts \
-      --replace-fail "const APP_DIR_NAME = 'proton-drive-cli';" "const APP_DIR_NAME = 'pdrive-sync';"
-    substituteInPlace src/credentials/constants.ts \
-      --replace-fail "'ch.proton.drive/drive-sdk-cli'" "'pdrive-sync'"
-
-    mkdir -p src/sync
-    cp ${./src}/*.ts src/sync/
+    bash ${./scripts/patch-sdk.sh} ${./src}
   '';
-
-  env = old.env // {
-    CLI_APP_VERSION_NAME = "external-drive-pdrive_sync";
-    CLI_VERSION = "${version}-${channel}";
-  };
 
   buildPhase = ''
     runHook preBuild
-    CLI_OUTPUT_DIR=release bun ./scripts/build-cli.mjs src/sync/main.ts
+    bash ${./scripts/build.sh} ${version}
     runHook postBuild
   '';
 

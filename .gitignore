@@ -3,3 +3,8 @@ result-*
 __pycache__/
 *.pyc
 test-config.json
+
+# makepkg
+packaging/arch/src/
+packaging/arch/pkg/
+packaging/arch/*.tar.*
