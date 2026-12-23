@@ -7,7 +7,7 @@
 ```nix
 # flake.nix deiner NixOS-Konfiguration
 inputs.pdrive-sync = {
-  url = "github:Memurame/pdrive-sync-nixos";
+  url = "github:Memurame/pdrive-sync";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 

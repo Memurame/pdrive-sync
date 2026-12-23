@@ -19,14 +19,14 @@ Dann installieren:
 sudo pacman -Syu pdrive-sync
 ```
 
-Ohne Repo-Eintrag geht es auch: Das Paket hängt an jedem [Release](https://github.com/Memurame/pdrive-sync-nixos/releases) ab 0.7.3
+Ohne Repo-Eintrag geht es auch: Das Paket hängt an jedem [Release](https://github.com/Memurame/pdrive-sync/releases) ab 0.7.3
 und lässt sich mit `sudo pacman -U <Link>` installieren.
 
 Oder selbst bauen (braucht `base-devel` und `git`, Bun lädt der Build selbst):
 
 ```sh
-git clone https://github.com/Memurame/pdrive-sync-nixos.git
-cd pdrive-sync-nixos/packaging/arch
+git clone https://github.com/Memurame/pdrive-sync.git
+cd pdrive-sync/packaging/arch
 makepkg -si
 ```
 
