@@ -16,7 +16,7 @@ jobs:
     container: archlinux:base-devel
     steps:
       - name: Werkzeuge und Abhängigkeiten
-        run: pacman -Syu --noconfirm --needed git bun github-cli glib2 libsecret inotify-tools
+        run: pacman -Syu --noconfirm --needed git github-cli glib2 libsecret inotify-tools
 
       - uses: actions/checkout@v4
         with:

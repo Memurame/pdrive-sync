@@ -36,7 +36,7 @@ Geschrieben in TypeScript für [Bun](https://bun.sh), direkt auf Protons offizie
 | beim ersten Lauf auf beiden Seiten vorhanden | gleiche Prüfsumme → identisch, sonst Konflikt |
 | Proton Docs / Sheets | werden ignoriert (nur online verfügbar) |
 
-## Installation (Flake + Home Manager)
+## Installation unter NixOS (Flake + Home Manager)
 
 ```nix
 # flake.nix deiner NixOS-Konfiguration
@@ -93,19 +93,15 @@ Sind `folders` gesetzt, verwaltet Home Manager die Konfiguration. `folder add` u
 
 ## Installation unter Arch Linux
 
-An jedem [Release](https://github.com/Memurame/pdrive-sync-nixos/releases) hängt ein fertiges Paket
-(`pdrive-sync-<version>-1-x86_64.pkg.tar.zst`). Bauen ist nicht nötig:
+### 1. Paket installieren
+
+Ab Version 0.7.3 hängt an jedem [Release](https://github.com/Memurame/pdrive-sync-nixos/releases) ein fertiges Paket (nur x86_64):
 
 ```sh
-sudo pacman -U https://github.com/Memurame/pdrive-sync-nixos/releases/download/v0.7.2/pdrive-sync-0.7.2-1-x86_64.pkg.tar.zst
-systemctl --user enable --now pdrive-sync
-pdrive-sync login
-pdrive-sync folder add Dokumente ~/Dokumente /Dokumente
+sudo pacman -U https://github.com/Memurame/pdrive-sync-nixos/releases/download/v0.7.3/pdrive-sync-0.7.3-1-x86_64.pkg.tar.zst
 ```
 
-Für ein Update denselben Befehl mit der neuen Version ausführen.
-
-Selbst bauen geht auch (braucht `base-devel` und `bun`):
+Oder selbst bauen (braucht `base-devel` und `git`, Bun lädt der Build selbst):
 
 ```sh
 git clone https://github.com/Memurame/pdrive-sync-nixos.git
@@ -113,8 +109,52 @@ cd pdrive-sync-nixos/packaging/arch
 makepkg -si
 ```
 
-Einstellungen gehen über `pdrive-sync config set …` (siehe unten). Für den Sitzungsspeicher muss ein Secret Service
-(`gnome-keyring`, `kwallet`) laufen und entsperrt sein, oder du nutzt `pass` mit `pdrive-sync config set credentialsStore pass`.
+### 2. Schlüsselbund einrichten
+
+Die Anmeldung wird im **Secret Service** gespeichert. GNOME, KDE Plasma und KeePassXC (mit aktivierter Secret-Service-Integration)
+bringen einen mit. Prüfen, ob schon einer da ist:
+
+```sh
+busctl --user list --activatable | grep org.freedesktop.secrets
+```
+
+Kommt keine Ausgabe (typisch bei niri, Hyprland oder Sway), `gnome-keyring` installieren:
+
+```sh
+sudo pacman -S --needed gnome-keyring
+```
+
+Damit er sich beim Anmelden selbst entsperrt, gehören zwei Zeilen in die PAM-Datei des Login-Managers. Bei greetd ist das
+`/etc/pam.d/greetd`: die erste nach der letzten `auth`-Zeile, die zweite ans Ende:
+
+```text
+auth       optional     pam_gnome_keyring.so
+session    optional     pam_gnome_keyring.so auto_start
+```
+
+Danach einmal ab- und wieder anmelden. Bei automatischem Login ohne Passwort bleibt der Schlüsselbund gesperrt und fragt nach.
+
+Alternative ohne Schlüsselbund ist ein eingerichtetes [`pass`](https://www.passwordstore.org/):
+`pdrive-sync config set credentialsStore pass`.
+
+### 3. Anmelden und starten
+
+```sh
+pdrive-sync login                                      # Anmeldung im Browser
+pdrive-sync folder add Dokumente ~/Dokumente /Dokumente
+pdrive-sync sync -n                                    # Probelauf, ändert nichts
+systemctl --user enable --now pdrive-sync
+pdrive-sync status
+```
+
+Weitere Einstellungen: `pdrive-sync config set …` (siehe [Befehle](#befehle)).
+
+### Aktualisieren und entfernen
+
+- **Fertiges Paket:** `pacman -U` mit dem Link der neuen Version ausführen. `pacman -Syu` aktualisiert pdrive-sync nicht.
+- **Selbst gebaut:** `git pull` und wieder `makepkg -si`.
+- **Danach** den Agenten neu starten: `systemctl --user restart pdrive-sync`.
+- **Entfernen:** `systemctl --user disable --now pdrive-sync`, dann `sudo pacman -R pdrive-sync`. Konfiguration und Stand bleiben im Home liegen.
 
 ## Befehle
 
@@ -173,7 +213,7 @@ Ab 0.7 heißen Programm, Dienst und Option **pdrive-sync**, das Repo **pdrive-sy
 ## Entwicklung
 
 ```sh
-nix build                                       # Paket bauen
+nix build                                       # Paket bauen (Arch: cd packaging/arch && makepkg)
 ./result/bin/pdrive-sync --config test.json sync -n
 ```
 
@@ -191,10 +231,10 @@ Sitzungsspeicher. Unser Code liegt in `src/` und landet beim Build in `cli/src/s
 
 Verpackung:
 
-- `VERSION`: Versionsnummer für alle Pakete
+- `VERSION`: Versionsnummer für alle Pakete. Der Release-Tag muss `v<VERSION>` heißen
 - `scripts/patch-sdk.sh`, `scripts/build.sh`: SDK-Quellbaum anpassen und bauen, gemeinsam für Nix und Arch
 - `package.nix`, `flake.nix`, `hm-module.nix`: Nix und Home Manager
-- `packaging/arch/PKGBUILD`: Arch-Paket, baut aus dem Repo-Checkout
+- `packaging/arch/PKGBUILD`: Arch-Paket, baut aus dem Repo-Checkout, mit fest gehashtem SDK und Bun
 - `packaging/pdrive-sync.service`: systemd-User-Dienst für die Pakete außerhalb von Nix
 - `.github/workflows/release.yml`: baut bei jedem GitHub-Release das Arch-Paket und hängt es an
 

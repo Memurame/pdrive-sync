@@ -4,7 +4,12 @@
 #
 # Fertige Pakete hängen an jedem GitHub-Release (.github/workflows/release.yml).
 # Version kommt aus ../../VERSION. Das SDK muss zum Stand in flake.nix passen
-# (nixpkgs-sdk → proton-drive-cli); beim Wechsel _sdkver anpassen und `updpkgsums`.
+# (nixpkgs-sdk → proton-drive-cli, bun); beim Wechsel _sdkver und _bunver anpassen
+# und `updpkgsums`.
+#
+# Gebaut wird mit dem offiziellen Bun statt mit Archs Paket: `bun build --compile`
+# kopiert das laufende Bun ins Programm. Archs Bun linkt gegen das System-ICU, ein
+# fertiges Paket würde damit beim nächsten ICU-Update nicht mehr starten.
 
 _repo=$(realpath "$startdir/../..")
 
@@ -12,23 +17,27 @@ pkgname=pdrive-sync
 pkgver=$(<"$_repo/VERSION")
 pkgrel=1
 _sdkver=0.9.0
+_bunver=1.4.4
 pkgdesc="Inoffizieller Zwei-Wege-Sync-Agent für Proton Drive (auf Protons Drive-SDK)"
 arch=('x86_64')
 url="https://github.com/Memurame/pdrive-sync-nixos"
 license=('MIT')
-depends=('glib2' 'libsecret' 'inotify-tools')
-makedepends=('bun')
-optdepends=('gnome-keyring: Sitzung im Secret Service speichern'
-            'kwallet: Sitzung im Secret Service speichern'
-            'pass: Sitzung im password-store speichern')
+depends=('glibc' 'glib2' 'libsecret' 'inotify-tools')
+optdepends=('org.freedesktop.secrets: Sitzung im Schlüsselbund speichern (Standard)'
+            'pass: Sitzung im password-store speichern'
+            'xdg-utils: Browser bei der Anmeldung öffnen')
 # `bun build --compile` hängt das Bundle an das ELF; strip würde es entfernen.
 options=('!strip' '!debug')
-source=("proton-drive-sdk-cli-$_sdkver.tar.gz::https://github.com/ProtonDriveApps/sdk/archive/refs/tags/cli/v$_sdkver.tar.gz")
-sha256sums=('1c2919287604fc823ffd4020e9613dca6953235ecf7bccac57acbd509fa6838b')
+source=("proton-drive-sdk-cli-$_sdkver.tar.gz::https://github.com/ProtonDriveApps/sdk/archive/refs/tags/cli/v$_sdkver.tar.gz"
+        "bun-$_bunver-x64-baseline.zip::https://github.com/oven-sh/bun/releases/download/bun-v$_bunver/bun-linux-x64-baseline.zip")
+sha256sums=('1c2919287604fc823ffd4020e9613dca6953235ecf7bccac57acbd509fa6838b'
+            'e0446eb55995772eb9894bebae9a6be368d985a8b9271ee124486f9946eedd76')
 
 _cli="sdk-cli-v$_sdkver/cli"
+_bundir=bun-linux-x64-baseline
 
 prepare() {
+  export PATH="$srcdir/$_bundir:$PATH"
   cd "$_cli"
   bash "$_repo/scripts/patch-sdk.sh" "$_repo/src"
   # wie nixpkgs: isolierte node_modules, kein Hoisting
@@ -37,6 +46,7 @@ prepare() {
 }
 
 build() {
+  export PATH="$srcdir/$_bundir:$PATH"
   cd "$_cli"
   bash "$_repo/scripts/build.sh" "$pkgver"
 }

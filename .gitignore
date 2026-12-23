@@ -8,3 +8,4 @@ test-config.json
 packaging/arch/src/
 packaging/arch/pkg/
 packaging/arch/*.tar.*
+packaging/arch/*.zip
