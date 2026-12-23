@@ -95,11 +95,23 @@ Sind `folders` gesetzt, verwaltet Home Manager die Konfiguration. `folder add` u
 
 ### 1. Paket installieren
 
-Ab Version 0.7.3 hängt an jedem [Release](https://github.com/Memurame/pdrive-sync-nixos/releases) ein fertiges Paket (nur x86_64):
+Fertige Pakete (nur x86_64) liegen im Pacman-Repo [arch-repo](https://github.com/Memurame/arch-repo). Einmalig ans Ende von
+`/etc/pacman.conf` eintragen (die Pakete sind nicht signiert):
+
+```ini
+[memurame]
+SigLevel = Optional TrustAll
+Server = https://github.com/Memurame/arch-repo/releases/download/repo
+```
+
+Dann installieren:
 
 ```sh
-sudo pacman -U https://github.com/Memurame/pdrive-sync-nixos/releases/download/v0.7.3/pdrive-sync-0.7.3-1-x86_64.pkg.tar.zst
+sudo pacman -Syu pdrive-sync
 ```
+
+Ohne Repo-Eintrag geht es auch: Das Paket hängt an jedem [Release](https://github.com/Memurame/pdrive-sync-nixos/releases) ab 0.7.3
+und lässt sich mit `sudo pacman -U <Link>` installieren.
 
 Oder selbst bauen (braucht `base-devel` und `git`, Bun lädt der Build selbst):
 
@@ -151,7 +163,8 @@ Weitere Einstellungen: `pdrive-sync config set …` (siehe [Befehle](#befehle)).
 
 ### Aktualisieren und entfernen
 
-- **Fertiges Paket:** `pacman -U` mit dem Link der neuen Version ausführen. `pacman -Syu` aktualisiert pdrive-sync nicht.
+- **Aus dem Pacman-Repo:** `sudo pacman -Syu`. Neue Releases erscheinen dort spätestens nach einem Tag.
+- **Mit `pacman -U` installiert:** den Befehl mit dem Link der neuen Version wiederholen.
 - **Selbst gebaut:** `git pull` und wieder `makepkg -si`.
 - **Danach** den Agenten neu starten: `systemctl --user restart pdrive-sync`.
 - **Entfernen:** `systemctl --user disable --now pdrive-sync`, dann `sudo pacman -R pdrive-sync`. Konfiguration und Stand bleiben im Home liegen.
@@ -236,7 +249,8 @@ Verpackung:
 - `package.nix`, `flake.nix`, `hm-module.nix`: Nix und Home Manager
 - `packaging/arch/PKGBUILD`: Arch-Paket, baut aus dem Repo-Checkout, mit fest gehashtem SDK und Bun
 - `packaging/pdrive-sync.service`: systemd-User-Dienst für die Pakete außerhalb von Nix
-- `.github/workflows/release.yml`: baut bei jedem GitHub-Release das Arch-Paket und hängt es an
+- `.github/workflows/release.yml`: baut bei jedem GitHub-Release das Arch-Paket und hängt es an. [arch-repo](https://github.com/Memurame/arch-repo) holt es dort täglich ab,
+  sofort mit `gh workflow run update.yml --repo Memurame/arch-repo`
 
 ## Lizenz
 
